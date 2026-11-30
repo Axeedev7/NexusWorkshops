@@ -1311,13 +1311,163 @@
       }
     }
   </style>
+  <style>
+    [hidden] {
+      display: none !important;
+    }
+
+    .auth-screen {
+      position: relative;
+      z-index: 1;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 2rem 1rem;
+    }
+
+    .auth-card {
+      width: min(100%, 460px);
+      padding: clamp(1.5rem, 5vw, 2.5rem);
+    }
+
+    .auth-brand {
+      text-align: center;
+      margin-bottom: 1.75rem;
+    }
+
+    .auth-brand .brand-icon-box {
+      margin: 0 auto 1rem;
+    }
+
+    .auth-title {
+      font-size: 1.7rem;
+      font-weight: 800;
+      margin-bottom: 0.35rem;
+    }
+
+    .auth-subtitle,
+    .auth-switch {
+      color: var(--text-muted);
+      font-size: 0.9rem;
+    }
+
+    .auth-form {
+      display: grid;
+      gap: 1rem;
+    }
+
+    .auth-form .form-input {
+      width: 100%;
+    }
+
+    .auth-feedback {
+      min-height: 1.4rem;
+      font-size: 0.85rem;
+    }
+
+    .auth-feedback.error {
+      color: var(--rose-500);
+    }
+
+    .auth-feedback.success {
+      color: var(--emerald-500);
+    }
+
+    .auth-switch {
+      text-align: center;
+      margin-top: 1.25rem;
+    }
+
+    .auth-switch button {
+      border: 0;
+      background: none;
+      color: var(--amber-400);
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .account-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .account-email {
+      max-width: 190px;
+      overflow: hidden;
+      color: var(--text-muted);
+      font-size: 0.78rem;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    @media (max-width: 760px) {
+      .account-email {
+        display: none;
+      }
+    }
+  </style>
 </head>
 
 <body>
   <div class="bg-grid-overlay"></div>
   <div id="toast-wrapper" class="toast-box"></div>
 
-  <div class="app-container">
+  <main id="auth-screen" class="auth-screen">
+    <section class="auth-card glass-card" aria-labelledby="auth-title">
+      <div class="auth-brand">
+        <div class="brand-icon-box">NW</div>
+        <div class="brand-title">Nexus<span class="amber-gradient-text">Workshops</span></div>
+        <p class="auth-subtitle">Sign in to manage your workshop passes</p>
+      </div>
+
+      <div id="login-panel">
+        <h1 class="auth-title" id="auth-title">Welcome back</h1>
+        <form class="auth-form" onsubmit="handleLogin(event)">
+          <div class="form-group">
+            <label for="login-email">Email</label>
+            <input id="login-email" class="form-input" type="email" autocomplete="email" required
+              placeholder="you@example.com" />
+          </div>
+          <div class="form-group">
+            <label for="login-password">Password</label>
+            <input id="login-password" class="form-input" type="password" autocomplete="current-password" required
+              placeholder="Enter your password" />
+          </div>
+          <p id="login-feedback" class="auth-feedback" role="alert" aria-live="polite"></p>
+          <button type="submit" class="btn btn-amber">Log In</button>
+        </form>
+        <p class="auth-switch">New here? <button type="button" onclick="showAuthMode('register')">Create an account</button></p>
+      </div>
+
+      <div id="register-panel" hidden>
+        <h1 class="auth-title">Create your account</h1>
+        <form class="auth-form" onsubmit="handleAccountRegistration(event)">
+          <div class="form-group">
+            <label for="account-email">Email</label>
+            <input id="account-email" class="form-input" type="email" autocomplete="email" required
+              placeholder="you@example.com" />
+          </div>
+          <div class="form-group">
+            <label for="account-password">Password</label>
+            <input id="account-password" class="form-input" type="password" autocomplete="new-password" required
+              minlength="8" placeholder="At least 8 characters" />
+          </div>
+          <div class="form-group">
+            <label for="account-password-confirm">Confirm password</label>
+            <input id="account-password-confirm" class="form-input" type="password" autocomplete="new-password" required
+              minlength="8" placeholder="Enter your password again" />
+          </div>
+          <p id="register-feedback" class="auth-feedback" role="alert" aria-live="polite"></p>
+          <button type="submit" class="btn btn-amber">Register</button>
+        </form>
+        <p class="auth-switch">Already registered? <button type="button" onclick="showAuthMode('login')">Log in</button></p>
+      </div>
+    </section>
+  </main>
+
+  <div class="app-container" id="workshop-app" hidden>
 
     <!-- ================= FLOATING NAVBAR ================= -->
     <header class="navbar">
@@ -1354,6 +1504,10 @@
         </button>
 
         <button class="btn-icon-circle" title="Reset Demo Data" onclick="resetToDemoData()">↺</button>
+        <div class="account-actions">
+          <span class="account-email" id="account-email-label"></span>
+          <button class="btn btn-glass" type="button" onclick="logout()">Log Out</button>
+        </div>
       </div>
     </header>
 
@@ -1911,14 +2065,17 @@
     const App = {
       currentRole: 'student', // 'student' | 'admin'
       workshops: [],
-      registrations: []
+      registrations: [],
+      currentUser: null
     };
 
     const KEYS = {
       WS: 'nexus_ws_data_v2',
       REGS: 'nexus_regs_data_v2',
       ROLE: 'nexus_role_v2',
-      THEME: 'nexus_theme_v2'
+      THEME: 'nexus_theme_v2',
+      ACCOUNTS: 'nexus_accounts_v1',
+      SESSION: 'nexus_session_email_v1'
     };
 
     function applyTheme(theme) {
@@ -1955,6 +2112,12 @@
       applyTheme(localStorage.getItem(KEYS.THEME) === 'light' ? 'light' : 'dark');
       syncStorage();
       applyRoleUI();
+
+      const accounts = loadAccounts();
+      const sessionEmail = localStorage.getItem(KEYS.SESSION);
+      App.currentUser = accounts.find(account => account.email === sessionEmail) || null;
+      updateAuthView();
+      showAuthMode(accounts.length === 0 ? 'register' : 'login');
       renderAll();
     }
 
@@ -1962,6 +2125,133 @@
       localStorage.setItem(KEYS.WS, JSON.stringify(App.workshops));
       localStorage.setItem(KEYS.REGS, JSON.stringify(App.registrations));
       localStorage.setItem(KEYS.ROLE, App.currentRole);
+    }
+
+    function loadAccounts() {
+      const storedAccounts = localStorage.getItem(KEYS.ACCOUNTS);
+      return storedAccounts ? JSON.parse(storedAccounts) : [];
+    }
+
+    function updateAuthView() {
+      const isLoggedIn = Boolean(App.currentUser);
+      document.getElementById('auth-screen').hidden = isLoggedIn;
+      document.getElementById('workshop-app').hidden = !isLoggedIn;
+
+      if (isLoggedIn) {
+        document.getElementById('account-email-label').textContent = App.currentUser.email;
+        const registrationEmail = document.getElementById('reg-email');
+        registrationEmail.value = App.currentUser.email;
+        registrationEmail.readOnly = true;
+      }
+    }
+
+    function showAuthMode(mode) {
+      const isRegister = mode === 'register';
+      document.getElementById('login-panel').hidden = isRegister;
+      document.getElementById('register-panel').hidden = !isRegister;
+      document.getElementById('login-feedback').textContent = '';
+      document.getElementById('login-feedback').className = 'auth-feedback';
+      document.getElementById('register-feedback').textContent = '';
+      document.getElementById('register-feedback').className = 'auth-feedback';
+    }
+
+    function setAuthFeedback(mode, message, type) {
+      const feedback = document.getElementById(`${mode}-feedback`);
+      feedback.textContent = message;
+      feedback.className = `auth-feedback ${type}`;
+    }
+
+    async function hashAccountPassword(password, salt) {
+      const key = await crypto.subtle.importKey(
+        'raw',
+        new TextEncoder().encode(password),
+        'PBKDF2',
+        false,
+        ['deriveBits']
+      );
+      const hash = await crypto.subtle.deriveBits({
+        name: 'PBKDF2',
+        salt: new TextEncoder().encode(salt),
+        iterations: 210000,
+        hash: 'SHA-256'
+      }, key, 256);
+      return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('');
+    }
+
+    async function handleAccountRegistration(event) {
+      event.preventDefault();
+      const email = document.getElementById('account-email').value.trim().toLowerCase();
+      const password = document.getElementById('account-password').value;
+      const confirmation = document.getElementById('account-password-confirm').value;
+
+      if (password !== confirmation) {
+        setAuthFeedback('register', 'Passwords do not match.', 'error');
+        return;
+      }
+
+      const accounts = loadAccounts();
+      if (accounts.some(account => account.email === email)) {
+        setAuthFeedback('register', 'An account with this email already exists. Please log in.', 'error');
+        return;
+      }
+
+      try {
+        const saltBytes = crypto.getRandomValues(new Uint8Array(16));
+        const salt = Array.from(saltBytes, byte => byte.toString(16).padStart(2, '0')).join('');
+        const passwordHash = await hashAccountPassword(password, salt);
+        const latestAccounts = loadAccounts();
+        if (latestAccounts.some(account => account.email === email)) {
+          setAuthFeedback('register', 'An account with this email already exists. Please log in.', 'error');
+          return;
+        }
+        latestAccounts.push({ email, salt, passwordHash });
+        localStorage.setItem(KEYS.ACCOUNTS, JSON.stringify(latestAccounts));
+        document.querySelector('#register-panel form').reset();
+        showAuthMode('login');
+        document.getElementById('login-email').value = email;
+        setAuthFeedback('login', 'Account created. Log in with your email and password.', 'success');
+      } catch (error) {
+        console.error('Account registration failed.', error);
+        setAuthFeedback('register', 'Could not create your account. Please try again in this browser.', 'error');
+      }
+    }
+
+    async function handleLogin(event) {
+      event.preventDefault();
+      const email = document.getElementById('login-email').value.trim().toLowerCase();
+      const password = document.getElementById('login-password').value;
+      const account = loadAccounts().find(savedAccount => savedAccount.email === email);
+
+      if (!account) {
+        setAuthFeedback('login', 'No account found for this email. Register first.', 'error');
+        return;
+      }
+
+      try {
+        const passwordHash = await hashAccountPassword(password, account.salt);
+        if (passwordHash !== account.passwordHash) {
+          setAuthFeedback('login', 'Incorrect email or password.', 'error');
+          return;
+        }
+
+        App.currentUser = { email: account.email };
+        localStorage.setItem(KEYS.SESSION, account.email);
+        updateAuthView();
+        renderAll();
+        showToast(`Welcome, ${account.email}`, 'success');
+      } catch (error) {
+        console.error('Login failed.', error);
+        setAuthFeedback('login', 'Could not log in. Please try again in this browser.', 'error');
+      }
+    }
+
+    function logout() {
+      localStorage.removeItem(KEYS.SESSION);
+      App.currentUser = null;
+      document.getElementById('login-password').value = '';
+      document.querySelector('#register-panel form').reset();
+      updateAuthView();
+      showAuthMode('login');
     }
 
     function resetToDemoData() {
@@ -2005,6 +2295,7 @@
 
     // ================= NAVIGATION =================
     function switchTab(tabId) {
+      if (!App.currentUser) return;
       document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
       document.querySelectorAll('.nav-link').forEach(n => n.classList.remove('active'));
 
@@ -2025,7 +2316,9 @@
       renderCatalog();
       renderPasses();
       renderAdminTables();
-      document.getElementById('my-passes-count').textContent = App.registrations.length;
+      document.getElementById('my-passes-count').textContent = App.currentUser
+        ? App.registrations.filter(registration => registration.email.toLowerCase() === App.currentUser.email).length
+        : 0;
     }
 
     function renderStats() {
@@ -2133,13 +2426,16 @@
     function renderPasses() {
       const tbody = document.getElementById('passes-table-body');
       tbody.innerHTML = '';
+      const myRegistrations = App.currentUser
+        ? App.registrations.filter(registration => registration.email.toLowerCase() === App.currentUser.email)
+        : [];
 
-      if (App.registrations.length === 0) {
+      if (myRegistrations.length === 0) {
         tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:3rem; color:var(--text-muted);">No registrations found. Browse the catalog to secure your pass!</td></tr>`;
         return;
       }
 
-      App.registrations.forEach(reg => {
+      myRegistrations.forEach(reg => {
         const ws = App.workshops.find(w => w.id === reg.workshopId);
         const tr = document.createElement('tr');
         tr.innerHTML = `
@@ -2253,6 +2549,10 @@
 
     // ================= ENROLLMENT REGISTRATION LOGIC =================
     function openEnrollmentModal(wsId) {
+      if (!App.currentUser) {
+        showToast('Log in before reserving a workshop.', 'error');
+        return;
+      }
       const ws = App.workshops.find(w => w.id === wsId);
       if (!ws) return;
 
@@ -2268,6 +2568,10 @@
 
     function handleRegistrationSubmit(e) {
       e.preventDefault();
+      if (!App.currentUser) {
+        showToast('Log in before reserving a workshop.', 'error');
+        return;
+      }
       const wsId = document.getElementById('reg-ws-id').value;
       const ws = App.workshops.find(w => w.id === wsId);
 
@@ -2279,7 +2583,7 @@
 
       const name = document.getElementById('reg-name').value.trim();
       const roll = document.getElementById('reg-roll').value.trim();
-      const email = document.getElementById('reg-email').value.trim();
+      const email = App.currentUser.email;
       const phone = document.getElementById('reg-phone').value.trim();
       const dept = document.getElementById('reg-dept').value;
 
